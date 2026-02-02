@@ -1,0 +1,51 @@
+name: MOLODO Price Watch
+
+on:
+  schedule:
+    # Runs every 10 minutes (GitHub schedules are best-effort, not exact)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # Persist state.json across runs using Actions cache.
+      # Cache keys are immutable; we restore the latest via restore-keys prefix.
+      - name: Restore state cache
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+          restore-keys: |
+            state-
+
+      - name: Run price check once
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          PRODUCT_URL: ${{ secrets.PRODUCT_URL }}
+          USER_AGENT: ${{ secrets.USER_AGENT }}
+        run: |
+          python check_once.py
+
+      # Save updated state.json into a new cache entry each run
+      - name: Save state cache
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+
